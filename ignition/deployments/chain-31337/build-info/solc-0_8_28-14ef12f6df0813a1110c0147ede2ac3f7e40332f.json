@@ -1,0 +1,39 @@
+{
+  "_format": "hh3-sol-build-info-1",
+  "id": "solc-0_8_28-14ef12f6df0813a1110c0147ede2ac3f7e40332f",
+  "solcVersion": "0.8.28",
+  "solcLongVersion": "0.8.28+commit.7893614a",
+  "userSourceNameMap": {
+    "contracts/Governanted.sol": "project/contracts/Governanted.sol"
+  },
+  "input": {
+    "language": "Solidity",
+    "settings": {
+      "evmVersion": "cancun",
+      "optimizer": {
+        "enabled": true,
+        "runs": 200
+      },
+      "outputSelection": {
+        "*": {
+          "": [
+            "ast"
+          ],
+          "*": [
+            "abi",
+            "evm.bytecode",
+            "evm.deployedBytecode",
+            "evm.methodIdentifiers",
+            "metadata"
+          ]
+        }
+      },
+      "remappings": []
+    },
+    "sources": {
+      "project/contracts/Governanted.sol": {
+        "content": "// SPDX-License-Identifier: MIT\npragma solidity ^0.8.28;\n\ncontract Governanted {\n    string public message;\n    mapping (address => uint) public balances;\n    address public owner;\n\n    constructor() {\n        owner = msg.sender;        \n    }\n\n    function transferOwnership(address _to) external {\n        require(msg.sender == owner);\n        owner = _to;\n    }\n\n    function pay(string calldata _message) external payable {\n        message = _message;\n        balances[msg.sender] = msg.value;\n    }\n}"
+      }
+    }
+  }
+}

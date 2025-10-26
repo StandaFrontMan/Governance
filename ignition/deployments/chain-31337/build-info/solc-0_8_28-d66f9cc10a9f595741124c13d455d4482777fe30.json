@@ -1,0 +1,42 @@
+{
+  "_format": "hh3-sol-build-info-1",
+  "id": "solc-0_8_28-d66f9cc10a9f595741124c13d455d4482777fe30",
+  "solcVersion": "0.8.28",
+  "solcLongVersion": "0.8.28+commit.7893614a",
+  "userSourceNameMap": {
+    "contracts/Governance.sol": "project/contracts/Governance.sol"
+  },
+  "input": {
+    "language": "Solidity",
+    "settings": {
+      "evmVersion": "cancun",
+      "optimizer": {
+        "enabled": true,
+        "runs": 200
+      },
+      "outputSelection": {
+        "*": {
+          "": [
+            "ast"
+          ],
+          "*": [
+            "abi",
+            "evm.bytecode",
+            "evm.deployedBytecode",
+            "evm.methodIdentifiers",
+            "metadata"
+          ]
+        }
+      },
+      "remappings": []
+    },
+    "sources": {
+      "project/contracts/Governance.sol": {
+        "content": "// SPDX-License-Identifier: MIT\npragma solidity ^0.8.26;\n\nimport './IERC20.sol';\n\ncontract Governance {\n\n    struct ProposalVote {\n        uint againstVotes;\n        uint forVotes;\n        uint abstainVotes;\n        mapping(address => bool) hasVoted;\n    }\n\n    struct Proposal {\n        uint votingStarts;\n        uint votingEnds;\n        bool executed;\n    }\n\n    enum ProposalState { Pending, Active, Succeeded, Defeated, Executed }\n\n    mapping (bytes32 => Proposal) public proposals;\n    mapping (bytes32 => ProposalVote) public proposalVotes;\n\n\n    IERC20 public token;\n    uint public constant VOUTING_DELAY = 10;\n    uint public constant VOUTING_DURATION = 60;\n\n    constructor(IERC20 _token) {\n        token = _token;\n    }\n\n    function propose(\n        address _to,\n        uint _value,\n        string calldata _func,\n        bytes calldata _data,\n        string calldata _description\n    ) external returns(bytes32) {\n        require(token.balanceOf(msg.sender) > 0, \"not enough tokens\");\n\n        bytes32 proposalId = generatePropsalId(\n            _to,\n            _value,\n            _func,\n            _data,\n            keccak256(bytes(_description))\n        );\n\n        require(proposals[proposalId].votingStarts == 0, 'proposal already exists');\n\n        proposals[proposalId] = Proposal({\n            votingStarts: block.timestamp + VOUTING_DELAY,\n            votingEnds: block.timestamp + VOUTING_DELAY + VOUTING_DURATION,\n            executed: false\n        });\n\n        return proposalId;\n    }\n\n    function execute(\n        address _to,\n        uint _value,\n        string calldata _func,\n        bytes calldata _data,\n        bytes32 _descriptionHash\n    ) external returns(bytes memory) {\n        bytes32 proposalId = generatePropsalId(\n            _to,\n            _value,\n            _func,\n            _data,\n            _descriptionHash\n        );\n\n        require(state(proposalId) == ProposalState.Succeeded, 'Invalid state');\n\n        Proposal storage proposal = proposals[proposalId];\n        \n        proposal.executed = true;\n\n        bytes memory data;\n        if (bytes(_func).length > 0) {\n            data = abi.encodePacked(\n                bytes4(keccak256(bytes(_func))), _data\n            );\n        } else {\n            data = _data;\n        }\n\n        (bool success, bytes memory resp) = _to.call{value: _value}(data);\n        require(success, 'tx false');\n\n        return resp;\n    }\n\n    function vote(bytes32 proposalId, uint8 voteType) external {\n        require(state(proposalId) == ProposalState.Active, 'Invalid state');\n\n        uint votingPower = token.balanceOf(msg.sender);\n\n        require(votingPower > 0, 'not enough tokens');\n\n        ProposalVote storage proposalVote = proposalVotes[proposalId];\n\n        require(!proposalVote.hasVoted[msg.sender], 'already voted');\n\n        if (voteType == 1) {\n            proposalVote.forVotes += votingPower;\n        } else if (voteType == 0) {\n            proposalVote.againstVotes += votingPower;\n        } else {\n            proposalVote.abstainVotes += votingPower;\n        }\n\n        proposalVote.hasVoted[msg.sender] = true;\n    }\n\n    function state(bytes32 proposalId) public view returns(ProposalState) {\n        Proposal storage proposal = proposals[proposalId];\n        ProposalVote storage proposalVote = proposalVotes[proposalId];\n\n        require(proposal.votingStarts > 0, 'proposal doesnt exist');\n\n        if (proposal.executed) {\n            return ProposalState.Executed;\n        }\n\n        if (block.timestamp < proposal.votingStarts) {\n            return ProposalState.Pending;\n        }\n\n        if (block.timestamp >= proposal.votingStarts && proposal.votingEnds > block.timestamp) {\n            return ProposalState.Active;\n        }\n\n        if (proposalVote.forVotes > proposalVote.againstVotes) {\n            return ProposalState.Succeeded;\n        } else {\n            return ProposalState.Defeated;\n        }\n    }\n\n    function generatePropsalId(\n        address _to,\n        uint _value,\n        string calldata _func,\n        bytes calldata _data,\n        bytes32 _descriptionHash\n    ) internal pure returns(bytes32) {\n        return keccak256(abi.encode(\n            _to, _value, _func, _data, _descriptionHash\n        ));\n    }\n}"
+      },
+      "project/contracts/IERC20.sol": {
+        "content": "// SPDX-License-Identifier: MIT\npragma solidity ^0.8.28;\n\ninterface IERC20 {\n    function totalSupply() external view returns (uint256);\n    function balanceOf(address account) external view returns (uint256);\n    function transfer(address recipient, uint256 amount)\n        external\n        returns (bool);\n    function allowance(address owner, address spender)\n        external\n        view\n        returns (uint256);\n    function approve(address spender, uint256 amount) external returns (bool);\n    function transferFrom(address sender, address recipient, uint256 amount)\n        external\n        returns (bool);\n}\n"
+      }
+    }
+  }
+}
